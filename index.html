@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>はらぺこトラック！たべものつみこみゲーム</title>
+  <style>
+    /* ==========================================================================
+       基本スタイル・リセット（iPad/タブレット操作最適化）
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic", "Meiryo", sans-serif;
+      background-color: #87CEEB;
+      color: #2c3e50;
+    }
+
+    /* ==========================================================================
+       スタートオーバーレイ（Web Audio / 音声読み上げの自動再生制限解除用）
+       ========================================================================== */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #4facfe 0%, #00f2fe 100%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .start-card {
+      background: #ffffff;
+      border-radius: 32px;
+      padding: 32px 40px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2);
+      border: 6px solid #ffd54f;
+    }
+
+    .start-title {
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 900;
+      color: #e65100;
+      margin: 0 0 12px 0;
+      line-height: 1.3;
+    }
+
+    .start-subtitle {
+      font-size: clamp(15px, 2.2vw, 18px);
+      color: #546e7a;
+      margin: 0 0 24px 0;
+      font-weight: bold;
+    }
+
+    .start-btn {
+      background: linear-gradient(180deg, #ff7043 0%, #f4511e 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 20px 48px;
+      font-size: clamp(22px, 3.5vw, 30px);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 0 #bf360c, 0 12px 24px rgba(244, 81, 30, 0.4);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .start-btn:active {
+      transform: translateY(6px);
+      box-shadow: 0 2px 0 #bf360c, 0 4px 10px rgba(244, 81, 30, 0.4);
+    }
+
+    /* ==========================================================================
+       メインレイアウト（空・道路ステージ ＋ 下部選択肢エリア）
+       ========================================================================== */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    /* 上部ナビゲーションバー */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      border-bottom: 3px solid #e0e0e0;
+      z-index: 50;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .level-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .level-btn {
+      border: 2px solid #cfd8dc;
+      background: #eceff1;
+      color: #37474f;
+      border-radius: 16px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .level-btn.active {
+      background: #ff9800;
+      border-color: #f57c00;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #e65100;
+    }
+
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .counter-badge {
+      background: #e8f5e9;
+      border: 2px solid #81c784;
+      color: #2e7d32;
+      border-radius: 16px;
+      padding: 6px 14px;
+      font-size: 15px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: #ffffff;
+      border: 2px solid #b0bec5;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #455a64;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn:active {
+      background: #eceff1;
+    }
+
+    /* ==========================================================================
+       ステージエリア（空・雲・道路・トラック・吹き出し）
+       ========================================================================== */
+    .stage-area {
+      flex: 1.15;
+      position: relative;
+      background: linear-gradient(180deg, #64b5f6 0%, #bbdefb 68%, #81c784 68%, #66bb6a 78%, #546e7a 78%, #455a64 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 20px 18px 20px;
+    }
+
+    /* 背景の雲と太陽 */
+    .sun {
+      position: absolute;
+      top: 16px;
+      right: 28px;
+      width: 64px;
+      height: 64px;
+      background: #ffeb3b;
+      border-radius: 50%;
+      box-shadow: 0 0 24px #fdd835;
+      pointer-events: none;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 50px;
+      pointer-events: none;
+      animation: floatCloud 35s linear infinite;
+    }
+
+    .cloud::before, .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 50%;
+    }
+
+    .cloud-1 {
+      width: 110px;
+      height: 36px;
+      top: 22px;
+      left: 10%;
+    }
+    .cloud-1::before { width: 50px; height: 50px; top: -24px; left: 16px; }
+    .cloud-1::after { width: 38px; height: 38px; top: -16px; left: 54px; }
+
+    .cloud-2 {
+      width: 90px;
+      height: 30px;
+      top: 56px;
+      left: 55%;
+      animation-duration: 45s;
+    }
+    .cloud-2::before { width: 42px; height: 42px; top: -20px; left: 12px; }
+    .cloud-2::after { width: 32px; height: 32px; top: -12px; left: 44px; }
+
+    @keyframes floatCloud {
+      0% { transform: translateX(0); }
+      50% { transform: translateX(40px); }
+      100% { transform: translateX(0); }
+    }
+
+    /* 道路の白線 */
+    .road-lines {
+      position: absolute;
+      bottom: 8%;
+      left: 0;
+      width: 100%;
+      height: 8px;
+      background-image: repeating-linear-gradient(
+        to right,
+        #ffffff 0px,
+        #ffffff 48px,
+        transparent 48px,
+        transparent 96px
+      );
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    /* オーダー吹き出しバー */
+    .order-banner {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 auto;
+      max-width: 820px;
+      width: 100%;
+    }
+
+    .speech-bubble {
+      background: #ffffff;
+      border: 4px solid #ff9800;
+      border-radius: 28px;
+      padding: 12px 24px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex: 1;
+      min-height: 68px;
+      position: relative;
+    }
+
+    .speech-text {
+      font-size: clamp(20px, 3.2vw, 30px);
+      font-weight: 900;
+      color: #263238;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    .target-highlight {
+      color: #e65100;
+      background: #fff3e0;
+      padding: 2px 10px;
+      border-radius: 12px;
+      border-bottom: 3px solid #ffb74d;
+    }
+
+    .replay-btn {
+      background: linear-gradient(180deg, #29b6f6 0%, #0288d1 100%);
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      border-radius: 22px;
+      padding: 12px 18px;
+      font-size: clamp(15px, 2vw, 18px);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #01579b, 0 8px 14px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: transform 0.1s;
+    }
+
+    .replay-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #01579b;
+    }
+
+    /* トラックコンテナ（左右移動アニメーション） */
+    .truck-wrapper {
+      position: relative;
+      z-index: 15;
+      width: min(460px, 86vw);
+      height: 190px;
+      margin: 0 auto;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .truck-wrapper.off-left {
+      transform: translateX(-130vw);
+      transition: none;
+    }
+
+    .truck-wrapper.center {
+      transform: translateX(0);
+    }
+
+    .truck-wrapper.off-right {
+      transform: translateX(130vw);
+      transition: transform 0.95s cubic-bezier(0.55, 0.055, 0.675, 0.19);
+    }
+
+    /* 荷台上のターゲットスロット（シルエット／積み込み済み表示） */
+    .cargo-slots {
+      position: absolute;
+      top: 18px;
+      left: 16px;
+      width: 256px;
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 6px;
+      z-index: 5;
+    }
+
+    .cargo-slot {
+      width: 106px;
+      height: 100px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 3px dashed #90a4ae;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+
+    .cargo-slot.active-slot {
+      border-color: #ff9800;
+      background: rgba(255, 248, 225, 0.96);
+      box-shadow: 0 0 0 4px rgba(255, 152, 0, 0.25);
+    }
+
+    .cargo-slot.filled {
+      border-style: solid;
+      border-color: #4caf50;
+      background: #ffffff;
+      animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    /* シルエットガイド表示（レベル1・2用） */
+    .ghost-item {
+      opacity: 0.32;
+      filter: grayscale(60%) contrast(120%);
+      transform: scale(0.92);
+      pointer-events: none;
+    }
+
+    .mystery-mark {
+      font-size: 42px;
+      font-weight: 900;
+      color: #ff9800;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.4); }
+      70% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    /* トラックのアイドリング振動 */
+    .truck-body-bob {
+      width: 100%;
+      height: 100%;
+      animation: engineIdle 0.45s ease-in-out infinite alternate;
+    }
+
+    @keyframes engineIdle {
+      from { transform: translateY(0px); }
+      to { transform: translateY(-2.5px); }
+    }
+
+    /* ヘッドライト発光 */
+    .headlight-beam {
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .truck-honking .headlight-beam {
+      opacity: 1;
+    }
+
+    /* 祝福エフェクト（星・紙吹雪） */
+    #celebration-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      font-size: 32px;
+      animation: confettiFly 1.1s ease-out forwards;
+    }
+
+    @keyframes confettiFly {
+      0% {
+        transform: translate(0, 0) scale(0.5) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(360deg);
+        opacity: 0;
+      }
+    }
+
+    /* ==========================================================================
+       下部選択肢エリア（大きなタップターゲット）
+       ========================================================================== */
+    .choices-area {
+      flex: 1;
+      background: #fffdf7;
+      border-top: 5px solid #ffd54f;
+      padding: 18px 36px 24px 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+    }
+
+    .choices-grid {
+      display: grid;
+      gap: 36px;
+      width: 100%;
+      max-width: 1120px;
+      height: 100%;
+      max-height: 280px;
+    }
+
+    .choices-grid.cols-2 {
+      grid-template-columns: repeat(2, 1fr);
+      max-width: 840px;
+      gap: 56px;
+    }
+
+    .choices-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 40px;
+    }
+
+    .choices-grid.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 32px;
+    }
+
+    @media (min-width: 768px) {
+      .choices-area {
+        padding: 20px 48px 26px 48px;
+      }
+
+      .choices-grid.cols-2 {
+        gap: 72px;
+      }
+
+      .choices-grid.cols-3 {
+        gap: 48px;
+      }
+
+      .choices-grid.cols-4 {
+        gap: 38px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .choices-area {
+        padding: 14px 24px 20px 24px;
+      }
+
+      .choices-grid {
+        gap: 28px;
+      }
+
+      .choices-grid.cols-4 {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 28px 32px;
+      }
+    }
+
+    .food-card {
+      background: #ffffff;
+      border: 4px solid #e0e0e0;
+      border-radius: 26px;
+      box-shadow: 0 7px 0 #cfd8dc, 0 10px 18px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      min-width: 0;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.2s ease, background-color 0.2s ease;
+      position: relative;
+      touch-action: manipulation;
+    }
+
+    .food-card:active:not(:disabled) {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 #cfd8dc;
+    }
+
+    .food-card:disabled {
+      cursor: default;
+    }
+
+    .food-card .food-svg-wrap {
+      width: clamp(72px, 12vw, 118px);
+      height: clamp(72px, 12vw, 118px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 6px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #fafafa;
+      border: 2px solid #eceff1;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    .food-visual {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: inherit;
+      overflow: hidden;
+      background: #f5f5f5;
+    }
+
+    .food-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.2s ease;
+    }
+
+    .food-card:hover .food-photo {
+      transform: scale(1.05);
+    }
+
+    .food-photo-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      text-align: center;
+      background: linear-gradient(145deg, #fff8e1 0%, #ffe0b2 100%);
+      color: #4e342e;
+      font-weight: 900;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .food-card .food-label {
+      font-size: clamp(20px, 2.8vw, 28px);
+      font-weight: 900;
+      color: #263238;
+      letter-spacing: 0.04em;
+    }
+
+    /* 誤反応時の優しいシェイク＆正解ヒントのパルス */
+    .food-card.wrong-shake {
+      animation: gentleShake 0.45s ease;
+      border-color: #ef9a9a;
+      background-color: #ffebee;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-5px); }
+    }
+
+    .food-card.hint-pulse {
+      border-color: #ff9800;
+      background-color: #fff8e1;
+      animation: hintPulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 7px 0 #ffb74d, 0 0 0 0 rgba(255, 152, 0, 0.5);
+      }
+      50% {
+        transform: scale(1.04);
+        box-shadow: 0 7px 0 #ffb74d, 0 0 0 12px rgba(255, 152, 0, 0);
+      }
+    }
+
+    .food-card.selected-correct {
+      border-color: #4caf50;
+      background-color: #e8f5e9;
+      box-shadow: 0 4px 0 #81c784;
+      opacity: 0.7;
+    }
+
+    /* 飛行アニメーション用クローン */
+    .flying-food {
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
+      border: 3px solid #ffffff;
+      transition: all 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ==========================================================================
+       療育者・支援者向け設定＆記録モーダル
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 5000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      background: #ffffff;
+      border-radius: 24px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #eceff1;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 900;
+      margin: 0;
+      color: #263238;
+    }
+
+    .close-modal-btn {
+      background: #eceff1;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .setting-row {
+      margin-bottom: 18px;
+    }
+
+    .setting-label {
+      display: block;
+      font-size: 15px;
+      font-weight: 800;
+      color: #455a64;
+      margin-bottom: 8px;
+    }
+
+    .option-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .option-chip {
+      border: 2px solid #cfd8dc;
+      background: #f5f7f8;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .option-chip.selected {
+      background: #0288d1;
+      border-color: #0277bd;
+      color: #ffffff;
+    }
+
+    .stats-box {
+      background: #f1f8e9;
+      border: 2px solid #aed581;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: #33691e;
+    }
+
+    .stat-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #558b2f;
+    }
+
+    .csv-btn {
+      width: 100%;
+      background: #2e7d32;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .csv-btn:active {
+      background: #1b5e20;
+    }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(38, 50, 56, 0.92);
+      color: #ffffff;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 800;
+      z-index: 9000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- スタート画面（音声・効果音の初期化用） -->
+  <div id="start-overlay">
+    <div class="start-card">
+      <div style="font-size: 56px; margin-bottom: 8px;">🚚🍎🍌</div>
+      <h1 class="start-title">はらぺこトラック！<br>たべもの つみこみゲーム</h1>
+      <p class="start-subtitle">トラックの おねがいを きいて、<br>おいしそうな たべものを タップして のせよう！</p>
+      <button id="start-btn" class="start-btn">▶ あそぶ！</button>
+    </div>
+  </div>
+
+  <!-- メインゲーム画面 -->
+  <div id="app">
+    <!-- 上部コントロールバー -->
+    <header class="top-bar">
+      <div class="level-pills" role="group" aria-label="レベルせんたく">
+        <button class="level-btn active" data-level="1">Lv1 えあわせ(2たく)</button>
+        <button class="level-btn" data-level="2">Lv2 えあわせ(3たく)</button>
+        <button class="level-btn" data-level="3">Lv3 なまえでさがそう</button>
+        <button class="level-btn" data-level="4">Lv4 2こつみこみ</button>
+      </div>
+
+      <div class="top-right-controls">
+        <div class="counter-badge" title="はこんだトラックのだいすう">
+          <span>🚚</span>
+          <span id="truck-count">0</span><span>だい</span>
+        </div>
+        <button id="open-settings-btn" class="icon-btn" aria-label="せってい・きろく">
+          <span>⚙️</span><span>せってい・きろく</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 上部ステージ（空・道路・トラック） -->
+    <main class="stage-area">
+      <div class="sun"></div>
+      <div class="cloud cloud-1"></div>
+      <div class="cloud cloud-2"></div>
+      <div class="road-lines"></div>
+
+      <!-- トラックのオーダー吹き出し & もういちどきくボタン -->
+      <div class="order-banner">
+        <div class="speech-bubble" id="speech-bubble">
+          <div class="speech-text" id="speech-text">じゅんびちゅう...</div>
+        </div>
+        <button id="replay-btn" class="replay-btn" aria-label="もういちどきく">
+          <span style="font-size: 22px;">🔊</span>
+          <span>もういちど</span>
+        </button>
+      </div>
+
+      <!-- 祝福エフェクト用レイヤー -->
+      <div id="celebration-layer"></div>
+
+      <!-- トラック本体 -->
+      <div id="truck-wrapper" class="truck-wrapper off-left">
+        <div class="truck-body-bob">
+          <!-- 荷台の積み込みスロット -->
+          <div id="cargo-slots" class="cargo-slots"></div>
+
+          <!-- トラックSVG（色はJSで動的に切り替え） -->
+          <svg id="truck-svg" viewBox="0 0 460 190" width="100%" height="100%" aria-hidden="true">
+            <!-- ヘッドライトの光 -->
+            <polygon class="headlight-beam" points="432,115 460,95 460,145" fill="rgba(255, 241, 118, 0.75)" />
+
+            <!-- 荷台の床・フレーム -->
+            <rect x="8" y="128" width="282" height="18" rx="6" fill="#37474f" />
+            <!-- 荷台の背板（左壁） -->
+            <rect x="8" y="24" width="14" height="114" rx="6" id="truck-bed-wall" fill="#e53935" />
+            <!-- 荷台のあおり（下側の低い壁・半透明で中身が見やすい） -->
+            <rect x="14" y="106" width="268" height="26" rx="5" id="truck-bed-side" fill="#ef5350" stroke="#b71c1c" stroke-width="2" />
+
+            <!-- キャビン（運転席） -->
+            <path id="truck-cab" d="M292,38 L372,38 Q392,38 402,58 L426,95 Q434,106 434,120 L434,142 Q434,148 426,148 L292,148 Z" fill="#e53935" stroke="#b71c1c" stroke-width="3" />
+
+            <!-- 運転席の窓 -->
+            <path d="M312,50 L368,50 Q380,50 388,64 L404,90 L312,90 Z" fill="#e1f5fe" stroke="#0288d1" stroke-width="2.5" />
+
+            <!-- かわいい運転手さん（くまさんドライバー） -->
+            <circle cx="342" cy="70" r="6" fill="#8d6e63" />
+            <circle cx="362" cy="70" r="6" fill="#8d6e63" />
+            <circle cx="352" cy="78" r="14" fill="#a1887f" />
+            <circle cx="348" cy="76" r="2" fill="#263238" />
+            <circle cx="357" cy="76" r="2" fill="#263238" />
+            <ellipse cx="353" cy="82" rx="4" ry="3" fill="#ffe0b2" />
+            <circle cx="353" cy="81" r="1.5" fill="#3e2723" />
+
+            <!-- キャビンのライン・ドアノブ -->
+            <rect x="306" y="102" width="18" height="6" rx="3" fill="#cfd8dc" />
+            <rect x="294" y="114" width="138" height="10" fill="#ffd54f" opacity="0.85" />
+
+            <!-- ヘッドライト -->
+            <rect x="422" y="112" width="12" height="16" rx="4" fill="#fff59d" stroke="#fbc02d" stroke-width="2" />
+            <!-- バンパー -->
+            <rect x="418" y="136" width="24" height="14" rx="5" fill="#b0bec5" stroke="#546e7a" stroke-width="2" />
+
+            <!-- タイヤ（後輪2つ・前輪1つ） -->
+            <g class="wheel">
+              <circle cx="74" cy="154" r="26" fill="#263238" />
+              <circle cx="74" cy="154" r="13" fill="#cfd8dc" />
+              <circle cx="74" cy="154" r="5" fill="#546e7a" />
+            </g>
+            <g class="wheel">
+              <circle cx="144" cy="154" r="26" fill="#263238" />
+              <circle cx="144" cy="154" r="13" fill="#cfd8dc" />
+              <circle cx="144" cy="154" r="5" fill="#546e7a" />
+            </g>
+            <g class="wheel">
+              <circle cx="372" cy="154" r="26" fill="#263238" />
+              <circle cx="372" cy="154" r="13" fill="#cfd8dc" />
+              <circle cx="372" cy="154" r="5" fill="#546e7a" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </main>
+
+    <!-- 下部選択肢カードエリア -->
+    <section class="choices-area" aria-label="たべものせんたく">
+      <div id="choices-grid" class="choices-grid cols-2"></div>
+    </section>
+  </div>
+
+  <!-- 支援者向け設定・記録モーダル -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">⚙️ せってい・リハビリきろく</h2>
+        <button id="close-modal-btn" class="close-modal-btn">とじる ✕</button>
+      </div>
+
+      <div class="stats-box">
+        <div>
+          <div class="stat-val" id="stat-trucks">0</div>
+          <div class="stat-name">運んだトラック</div>
+        </div>
+        <div>
+          <div class="stat-val" id="stat-accuracy">-</div>
+          <div class="stat-name">初回正答率</div>
+        </div>
+        <div>
+          <div class="stat-val" id="stat-rt">-</div>
+          <div class="stat-name">平均反応時間</div>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span class="setting-label">選択肢の数（レベル選択時にも自動調整されます）</span>
+        <div class="option-group" id="choice-count-options">
+          <button class="option-chip" data-count="2">2たく</button>
+          <button class="option-chip" data-count="3">3たく</button>
+          <button class="option-chip" data-count="4">4たく</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span class="setting-label">音声読み上げ（日本語ボイス）</span>
+        <div class="option-group" id="tts-options">
+          <button class="option-chip selected" data-tts="on">あり（よみあげON）</button>
+          <button class="option-chip" data-tts="off">なし（こうかおんのみ）</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span class="setting-label">効果音（ピンポーン・クラクション）</span>
+        <div class="option-group" id="sfx-options">
+          <button class="option-chip selected" data-sfx="on">あり</button>
+          <button class="option-chip" data-sfx="off">なし</button>
+        </div>
+      </div>
+
+      <div class="setting-row" style="margin-top: 20px;">
+        <button id="export-csv-btn" class="csv-btn">📥 試行記録をCSVでダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知トースト -->
+  <div id="toast-msg" class="toast-msg"></div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * 1. 食べ物マスターデータ（16種類・視認性の高いカスタムSVGイラスト付き）
+     * ==========================================================================
+     */
+    const FOOD_ITEMS = [
+      {
+        id: "ringo",
+        name: "りんご",
+        photoUrl: "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=600&q=80",
+        badge: "🍎"
+      },
+      {
+        id: "banana",
+        name: "バナナ",
+        photoUrl: "https://images.unsplash.com/photo-1554415707-6e8cfc93fe23?auto=format&fit=crop&w=600&q=80",
+        badge: "🍌"
+      },
+      {
+        id: "ichigo",
+        name: "いちご",
+        photoUrl: "https://images.unsplash.com/photo-1459262838948-3e2de6c1ec80?auto=format&fit=crop&w=600&q=80",
+        badge: "🍓"
+      },
+      {
+        id: "budou",
+        name: "ぶどう",
+        photoUrl: "https://images.unsplash.com/photo-1577234286642-fc512a5f8f11?auto=format&fit=crop&w=600&q=80",
+        badge: "🍇"
+      },
+      {
+        id: "mikan",
+        name: "みかん",
+        photoUrl: "https://images.unsplash.com/photo-1521671413015-ce2b0103c8c7?auto=format&fit=crop&w=600&q=80",
+        badge: "🍊"
+      },
+      {
+        id: "meron",
+        name: "メロン",
+        photoUrl: "https://images.unsplash.com/photo-1626056087728-05c3d180911a?auto=format&fit=crop&w=600&q=80",
+        badge: "🍈"
+      },
+      {
+        id: "ninjin",
+        name: "にんじん",
+        photoUrl: "https://images.unsplash.com/photo-1589307006150-0f2b0d11b7b2?auto=format&fit=crop&w=600&q=80",
+        badge: "🥕"
+      },
+      {
+        id: "tomato",
+        name: "トマト",
+        photoUrl: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=600&q=80",
+        badge: "🍅"
+      },
+      {
+        id: "toumorokoshi",
+        name: "とうもろこし",
+        photoUrl: "https://images.unsplash.com/photo-1717398804885-a6c22b3e5c2f?auto=format&fit=crop&w=600&q=80",
+        badge: "🌽"
+      },
+      {
+        id: "onigiri",
+        name: "おにぎり",
+        photoUrl: "https://images.unsplash.com/photo-1567696911980-2eed69a46042?auto=format&fit=crop&w=600&q=80",
+        badge: "🍙"
+      },
+      {
+        id: "pan",
+        name: "パン",
+        photoUrl: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80",
+        badge: "🍞"
+      },
+      {
+        id: "keeki",
+        name: "ケーキ",
+        photoUrl: "https://images.unsplash.com/photo-1497486443155-158cceb6629a?auto=format&fit=crop&w=600&q=80",
+        badge: "🍰"
+      },
+      {
+        id: "aisu",
+        name: "アイス",
+        photoUrl: "https://images.unsplash.com/photo-1444116877118-6da0ed3c879a?auto=format&fit=crop&w=600&q=80",
+        badge: "🍦"
+      },
+      {
+        id: "gyuunyuu",
+        name: "ぎゅうにゅう",
+        photoUrl: "https://images.unsplash.com/photo-1534778101976-62847782c213?auto=format&fit=crop&w=600&q=80",
+        badge: "🥛"
+      },
+      {
+        id: "karee",
+        name: "カレー",
+        photoUrl: "https://images.unsplash.com/photo-1604909052743-94e838986d24?auto=format&fit=crop&w=600&q=80",
+        badge: "🍛"
+      },
+      {
+        id: "hanbaagu",
+        name: "ハンバーグ",
+        photoUrl: "https://images.unsplash.com/photo-1504913659239-6abc87875a63?auto=format&fit=crop&w=600&q=80",
+        badge: "🍖"
+      }
+    ];
+
+    /**
+     * 食べ物写真HTML生成（読み込み失敗・オフライン時は自動フォールバック表示）
+     */
+    function renderFoodVisual(food, extraClass = "") {
+      const fallbackHtml = `<div class="food-photo-fallback"><span style="font-size:24px;">${food.badge}</span><span>${food.name}</span></div>`;
+      return `
+        <div class="food-visual ${extraClass}">
+          <img
+            class="food-photo"
+            src="${food.photoUrl}"
+            alt="${food.name}"
+            loading="eager"
+            decoding="async"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          />
+          <div class="food-photo-fallback" style="display:none;">
+            <span style="font-size:24px;">${food.badge}</span>
+            <span>${food.name}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ==========================================================================
+     * 2. トラックのカラーバリエーション
+     * ==========================================================================
+     */
+    const TRUCK_THEMES = [
+      { name: "あかいトラック", cab: "#e53935", side: "#ef5350", wall: "#c62828" },
+      { name: "きいろいトラック", cab: "#fbc02d", side: "#fdd835", wall: "#f57f17" },
+      { name: "みずいろトラック", cab: "#039be5", side: "#29b6f6", wall: "#0277bd" },
+      { name: "みどりのトラック", cab: "#43a047", side: "#66bb6a", wall: "#2e7d32" }
+    ];
+
+    /**
+     * ==========================================================================
+     * 3. オフライン完結型 サウンドエンジン（Web Audio API + Web Speech API）
+     * ==========================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.sfxEnabled = true;
+        this.ttsEnabled = true;
+        this.jaVoice = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+        this.loadVoices();
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.onvoiceschanged = () => this.loadVoices();
+        }
+      }
+
+      loadVoices() {
+        if (!("speechSynthesis" in window)) return;
+        const voices = window.speechSynthesis.getVoices();
+        // 日本語ボイスを優先選択
+        this.jaVoice =
+          voices.find((v) => v.lang === "ja-JP" && v.name.includes("Kyoko")) ||
+          voices.find((v) => v.lang === "ja-JP") ||
+          voices.find((v) => v.lang.startsWith("ja")) ||
+          null;
+      }
+
+      speak(text) {
+        if (!this.ttsEnabled || !("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "ja-JP";
+          if (this.jaVoice) utter.voice = this.jaVoice;
+          // 子どもに聞き取りやすい少し高めでゆっくりしたトーン
+          utter.pitch = 1.15;
+          utter.rate = 0.92;
+          utter.volume = 1.0;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          // 音声合成非対応環境でもエラーにしない
+        }
+      }
+
+      playTone(freq, duration, type = "sine", startTimeOffset = 0, gainVal = 0.25) {
+        if (!this.sfxEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime + startTimeOffset;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      // 正解チャイム（ピンポーン！）
+      playCorrect() {
+        this.playTone(659.25, 0.22, "triangle", 0, 0.3);    // E5
+        this.playTone(880.00, 0.45, "triangle", 0.16, 0.35); // A5
+      }
+
+      // 優しい誤反応音（ポコッという木琴風の低い音・ブザー音は使わない）
+      playGentleWrong() {
+        this.playTone(261.63, 0.14, "sine", 0, 0.22);    // C4
+        this.playTone(220.00, 0.20, "sine", 0.11, 0.22); // A3
+      }
+
+      // トラックのクラクション（プップー！）
+      playHorn() {
+        this.playTone(349.23, 0.16, "sawtooth", 0, 0.14);    // F4
+        this.playTone(440.00, 0.16, "sawtooth", 0, 0.14);    // A4
+        this.playTone(349.23, 0.34, "sawtooth", 0.22, 0.16); // F4
+        this.playTone(440.00, 0.34, "sawtooth", 0.22, 0.16); // A4
+      }
+
+      // トラック到着エンジン音（ブロロロッ）
+      playEngineArrive() {
+        this.playTone(95, 0.18, "triangle", 0, 0.2);
+        this.playTone(115, 0.25, "triangle", 0.15, 0.2);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /**
+     * ==========================================================================
+     * 4. ゲーム状態管理 & 療育ログ記録
+     * ==========================================================================
+     */
+    const state = {
+      level: 1,            // 1: えあわせ2択, 2: えあわせ3択, 3: 音声のみ3択, 4: 2個積み込み
+      choiceCount: 2,      // 2, 3, 4
+      targets: [],         // 現在のトラックが要求する食べ物配列（1個または2個）
+      loadedFlags: [],     // 各スロットが積み込み済みか
+      choices: [],         // 画面下に並べる選択肢
+      truckIndex: 0,       // 運んだトラックの台数
+      isTransitioning: false,
+      promptShownAt: 0,    // 反応時間計測用タイムスタンプ
+      currentTrialHadError: false,
+      logs: []             // CSV出力用レコード
+    };
+
+    // DOM要素キャッシュ
+    const elStartOverlay = document.getElementById("start-overlay");
+    const elStartBtn = document.getElementById("start-btn");
+    const elLevelBtns = document.querySelectorAll(".level-btn");
+    const elTruckCount = document.getElementById("truck-count");
+    const elSpeechText = document.getElementById("speech-text");
+    const elReplayBtn = document.getElementById("replay-btn");
+    const elTruckWrapper = document.getElementById("truck-wrapper");
+    const elCargoSlots = document.getElementById("cargo-slots");
+    const elChoicesGrid = document.getElementById("choices-grid");
+    const elCelebrationLayer = document.getElementById("celebration-layer");
+
+    // モーダル関連
+    const elSettingsModal = document.getElementById("settings-modal");
+    const elOpenSettingsBtn = document.getElementById("open-settings-btn");
+    const elCloseModalBtn = document.getElementById("close-modal-btn");
+    const elExportCsvBtn = document.getElementById("export-csv-btn");
+    const elToast = document.getElementById("toast-msg");
+
+    /**
+     * ==========================================================================
+     * 5. ユーティリティ関数
+     * ==========================================================================
+     */
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.classList.add("show");
+      setTimeout(() => elToast.classList.remove("show"), 2400);
+    }
+
+    function applyTruckTheme(index) {
+      const theme = TRUCK_THEMES[index % TRUCK_THEMES.length];
+      document.getElementById("truck-cab").setAttribute("fill", theme.cab);
+      document.getElementById("truck-bed-side").setAttribute("fill", theme.side);
+      document.getElementById("truck-bed-wall").setAttribute("fill", theme.wall);
+    }
+
+    /**
+     * ==========================================================================
+     * 6. ラウンド生成・トラック登場フロー
+     * ==========================================================================
+     */
+    function setLevel(newLevel) {
+      state.level = newLevel;
+      // レベルに応じた推奨選択肢数を自動セット
+      if (newLevel === 1) state.choiceCount = 2;
+      else if (newLevel === 2 || newLevel === 3) state.choiceCount = 3;
+      else if (newLevel === 4) state.choiceCount = 4;
+
+      elLevelBtns.forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.level) === newLevel);
+      });
+      syncSettingsUI();
+      startNewRound();
+    }
+
+    function startNewRound() {
+      state.isTransitioning = true;
+      state.currentTrialHadError = false;
+
+      // トラックを左画面外に配置してデザイン更新
+      elTruckWrapper.className = "truck-wrapper off-left";
+      applyTruckTheme(state.truckIndex);
+
+      // レベル4は2個積み込み、それ以外は1個
+      const targetCount = state.level === 4 ? 2 : 1;
+      const shuffledFoods = shuffle(FOOD_ITEMS);
+
+      state.targets = shuffledFoods.slice(0, targetCount);
+      state.loadedFlags = new Array(targetCount).fill(false);
+
+      // 選択肢プールを作成（ターゲットを必ず含め、重複なしでchoiceCount個）
+      const minChoices = Math.max(state.choiceCount, targetCount);
+      const distractors = shuffledFoods.slice(targetCount, minChoices);
+      state.choices = shuffle([...state.targets, ...distractors]);
+
+      renderCargoSlots();
+      renderChoices(true); // 登場完了までタップ無効
+
+      // 少し間を置いてトラックが走ってくる
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          sound.playEngineArrive();
+          elTruckWrapper.className = "truck-wrapper center";
+        });
+      });
+
+      // トラック到着後にオーダーを発話＆タップ受付開始
+      setTimeout(() => {
+        state.isTransitioning = false;
+        state.promptShownAt = performance.now();
+        renderChoices(false);
+        announceOrder();
+      }, 850);
+    }
+
+    /**
+     * オーダーテキスト生成＆音声読み上げ
+     */
+    function announceOrder() {
+      if (state.targets.length === 1) {
+        const food = state.targets[0];
+        elSpeechText.innerHTML = `「<span class="target-highlight">${food.name}</span>」を のせてね！`;
+        sound.speak(`${food.name} を のせてね！`);
+      } else {
+        const f1 = state.targets[0];
+        const f2 = state.targets[1];
+        elSpeechText.innerHTML = `「<span class="target-highlight">${f1.name}</span>」と「<span class="target-highlight">${f2.name}</span>」を のせてね！`;
+        sound.speak(`${f1.name} と、${f2.name} を のせてね！`);
+      }
+    }
+
+    /**
+     * 荷台スロットの描画（レベル1・2はシルエットガイド付き、レベル3・4は？マーク）
+     */
+    function renderCargoSlots() {
+      elCargoSlots.innerHTML = "";
+      const showSilhouette = state.level === 1 || state.level === 2;
+
+      state.targets.forEach((food, idx) => {
+        const slot = document.createElement("div");
+        const isLoaded = state.loadedFlags[idx];
+        slot.className = "cargo-slot" + (isLoaded ? " filled" : " active-slot");
+        slot.dataset.slotIndex = idx;
+
+        if (isLoaded) {
+          slot.innerHTML = `<div style="width:82px; height:82px; border-radius:14px; overflow:hidden;">${renderFoodVisual(food)}</div>`;
+        } else if (showSilhouette) {
+          slot.innerHTML = `<div class="ghost-item" style="width:78px; height:78px; border-radius:14px; overflow:hidden;">${renderFoodVisual(food)}</div>`;
+        } else {
+          slot.innerHTML = `<span class="mystery-mark">？</span>`;
+        }
+        elCargoSlots.appendChild(slot);
+      });
+    }
+
+    /**
+     * 選択肢カードの描画
+     */
+    function renderChoices(disabled = false) {
+      elChoicesGrid.innerHTML = "";
+      elChoicesGrid.className = `choices-grid cols-${state.choices.length}`;
+
+      state.choices.forEach((food) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "food-card";
+        btn.dataset.foodId = food.id;
+        btn.disabled = disabled;
+
+        // すでに積み込み済みのアイテムは選択済みスタイルにする
+        const targetIdx = state.targets.findIndex((t) => t.id === food.id);
+        if (targetIdx !== -1 && state.loadedFlags[targetIdx]) {
+          btn.classList.add("selected-correct");
+          btn.disabled = true;
+        }
+
+        btn.innerHTML = `
+          <div class="food-svg-wrap">${renderFoodVisual(food)}</div>
+          <div class="food-label">${food.name}</div>
+        `;
+
+        btn.addEventListener("click", () => handleFoodTap(food, btn));
+        elChoicesGrid.appendChild(btn);
+      });
+    }
+
+    /**
+     * ==========================================================================
+     * 7. タップ操作の判定・アニメーション・エラーレス支援
+     * ==========================================================================
+     */
+    function handleFoodTap(food, cardEl) {
+      if (state.isTransitioning) return;
+
+      const rtMs = Math.round(performance.now() - state.promptShownAt);
+
+      // 未積載のターゲットに一致するか確認
+      const matchIndex = state.targets.findIndex(
+        (t, idx) => t.id === food.id && !state.loadedFlags[idx]
+      );
+
+      // ログ記録
+      recordTrialLog({
+        level: state.level,
+        targetNames: state.targets.map((t) => t.name).join("+"),
+        selectedName: food.name,
+        isCorrect: matchIndex !== -1,
+        reactionTimeMs: rtMs
+      });
+
+      if (matchIndex !== -1) {
+        // --- 正解のとき ---
+        state.loadedFlags[matchIndex] = true;
+        sound.playCorrect();
+        sound.speak(`${food.name}！`);
+
+        // ヒントの強調表示を解除
+        document.querySelectorAll(".food-card.hint-pulse").forEach((el) => {
+          el.classList.remove("hint-pulse");
+        });
+
+        cardEl.classList.add("selected-correct");
+        cardEl.disabled = true;
+
+        // 食べ物が荷台へ飛んでいくアニメーション
+        animateFlyToCargo(food, cardEl, matchIndex, () => {
+          renderCargoSlots();
+
+          // すべての荷物を積み終えたかチェック
+          const allLoaded = state.loadedFlags.every(Boolean);
+          if (allLoaded) {
+            completeTruckLoading();
+          } else {
+            // レベル4で残り1個ある場合、次の反応時間計測をリセット
+            state.promptShownAt = performance.now();
+            const remaining = state.targets.find((_, i) => !state.loadedFlags[i]);
+            if (remaining) {
+              elSpeechText.innerHTML = `あと「<span class="target-highlight">${remaining.name}</span>」を のせてね！`;
+              setTimeout(() => sound.speak(`あと、${remaining.name} を のせてね！`), 550);
+            }
+          }
+        });
+      } else {
+        // --- 不正解のとき（非懲罰的フィードバック＋視覚ヒント） ---
+        state.currentTrialHadError = true;
+        sound.playGentleWrong();
+        cardEl.classList.remove("wrong-shake");
+        void cardEl.offsetWidth; // リフローでアニメーション再起動
+        cardEl.classList.add("wrong-shake");
+
+        // まだ積まれていない正解のカードを優しく光らせて教える（エラーレス学習支援）
+        const nextNeeded = state.targets.find((_, idx) => !state.loadedFlags[idx]);
+        if (nextNeeded) {
+          sound.speak(`それは ${food.name} だよ。${nextNeeded.name} は どれかな？`);
+          const targetCard = document.querySelector(`.food-card[data-food-id="${nextNeeded.id}"]`);
+          if (targetCard) {
+            targetCard.classList.add("hint-pulse");
+          }
+        }
+      }
+    }
+
+    /**
+     * 選択した食べ物がカード位置から荷台スロットへ飛び乗るアニメーション
+     */
+    function animateFlyToCargo(food, fromCardEl, slotIndex, onComplete) {
+      const slotEl = elCargoSlots.querySelector(`[data-slot-index="${slotIndex}"]`);
+      if (!slotEl) {
+        onComplete();
+        return;
+      }
+
+      const fromRect = fromCardEl.getBoundingClientRect();
+      const toRect = slotEl.getBoundingClientRect();
+
+      const flyer = document.createElement("div");
+      flyer.className = "flying-food";
+      flyer.style.left = `${fromRect.left + fromRect.width / 2 - 42}px`;
+      flyer.style.top = `${fromRect.top + fromRect.height / 2 - 42}px`;
+      flyer.style.width = "84px";
+      flyer.style.height = "84px";
+      flyer.innerHTML = renderFoodVisual(food);
+      document.body.appendChild(flyer);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          flyer.style.left = `${toRect.left + toRect.width / 2 - 38}px`;
+          flyer.style.top = `${toRect.top + toRect.height / 2 - 38}px`;
+          flyer.style.width = "76px";
+          flyer.style.height = "76px";
+          flyer.style.transform = "rotate(12deg)";
+        });
+      });
+
+      setTimeout(() => {
+        flyer.remove();
+        onComplete();
+      }, 480);
+    }
+
+    /**
+     * 積み込み完了時の演出（クラクション・星エフェクト・出発進行！）
+     */
+    function completeTruckLoading() {
+      state.isTransitioning = true;
+      state.truckIndex += 1;
+      elTruckCount.textContent = state.truckIndex;
+
+      elSpeechText.innerHTML = `🎉 ありがとう！しゅっぱつ しんこう！ 🎉`;
+      elTruckWrapper.classList.add("truck-honking");
+
+      setTimeout(() => {
+        sound.playHorn();
+        sound.speak("ありがとう！しゅっぱつ しんこう！");
+        spawnCelebrationStars();
+      }, 280);
+
+      // トラックが右へ走り去る
+      setTimeout(() => {
+        elTruckWrapper.classList.remove("truck-honking");
+        elTruckWrapper.className = "truck-wrapper off-right";
+      }, 1300);
+
+      // 次のトラックへ
+      setTimeout(() => {
+        startNewRound();
+      }, 2350);
+    }
+
+    function spawnCelebrationStars() {
+      const icons = ["⭐", "🌟", "✨", "🎉", "🎵"];
+      const rect = elTruckWrapper.getBoundingClientRect();
+      const centerX = rect.left + rect.width * 0.45;
+      const centerY = rect.top + rect.height * 0.4;
+
+      for (let i = 0; i < 14; i++) {
+        const el = document.createElement("div");
+        el.className = "confetti-piece";
+        el.textContent = icons[i % icons.length];
+        el.style.left = `${centerX}px`;
+        el.style.top = `${centerY}px`;
+        const angle = (Math.PI * 2 * i) / 14;
+        const dist = 90 + Math.random() * 110;
+        el.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        el.style.setProperty("--dy", `${Math.sin(angle) * dist - 40}px`);
+        elCelebrationLayer.appendChild(el);
+        setTimeout(() => el.remove(), 1150);
+      }
+    }
+
+    /**
+     * ==========================================================================
+     * 8. リハビリ記録・CSVエクスポート・設定UI制御
+     * ==========================================================================
+     */
+    function recordTrialLog({ level, targetNames, selectedName, isCorrect, reactionTimeMs }) {
+      const now = new Date();
+      const timestamp = now.toLocaleTimeString("ja-JP", { hour12: false });
+      state.logs.push({
+        timestamp,
+        level: `Lv${level}`,
+        target: targetNames,
+        selected: selectedName,
+        result: isCorrect ? "正答" : "誤答",
+        reactionTimeMs
+      });
+    }
+
+    function updateStatsModal() {
+      document.getElementById("stat-trucks").textContent = `${state.truckIndex}台`;
+
+      if (state.logs.length === 0) {
+        document.getElementById("stat-accuracy").textContent = "-";
+        document.getElementById("stat-rt").textContent = "-";
+        return;
+      }
+
+      const correctLogs = state.logs.filter((l) => l.result === "正答");
+      const accuracy = Math.round((correctLogs.length / state.logs.length) * 100);
+      const avgRt = correctLogs.length
+        ? (correctLogs.reduce((acc, cur) => acc + cur.reactionTimeMs, 0) / correctLogs.length / 1000).toFixed(1)
+        : "-";
+
+      document.getElementById("stat-accuracy").textContent = `${accuracy}%`;
+      document.getElementById("stat-rt").textContent = avgRt === "-" ? "-" : `${avgRt}秒`;
+    }
+
+    function syncSettingsUI() {
+      document.querySelectorAll("#choice-count-options .option-chip").forEach((chip) => {
+        chip.classList.toggle("selected", Number(chip.dataset.count) === state.choiceCount);
+      });
+      document.querySelectorAll("#tts-options .option-chip").forEach((chip) => {
+        chip.classList.toggle("selected", (chip.dataset.tts === "on") === sound.ttsEnabled);
+      });
+      document.querySelectorAll("#sfx-options .option-chip").forEach((chip) => {
+        chip.classList.toggle("selected", (chip.dataset.sfx === "on") === sound.sfxEnabled);
+      });
+    }
+
+    function exportLogsToCSV() {
+      if (state.logs.length === 0) {
+        showToast("まだ記録がありません。あそんでから出力してください。");
+        return;
+      }
+      // Excelでも文字化けしないようUTF-8 BOMを付与
+      const bom = "\uFEFF";
+      const header = "時刻,レベル,お題のたべもの,選択したたべもの,正誤,反応時間(ms)\n";
+      const rows = state.logs
+        .map((r) => `${r.timestamp},${r.level},${r.target},${r.selected},${r.result},${r.reactionTimeMs}`)
+        .join("\n");
+
+      const blob = new Blob([bom + header + rows], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `harapeko_truck_log_${dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("CSVファイルを保存しました！");
+    }
+
+    /**
+     * ==========================================================================
+     * 9. イベントリスナー登録
+     * ==========================================================================
+     */
+    elStartBtn.addEventListener("click", () => {
+      sound.init();
+      elStartOverlay.style.display = "none";
+      startNewRound();
+    });
+
+    elLevelBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setLevel(Number(btn.dataset.level));
+      });
+    });
+
+    elReplayBtn.addEventListener("click", () => {
+      sound.init();
+      announceOrder();
+    });
+
+    elOpenSettingsBtn.addEventListener("click", () => {
+      updateStatsModal();
+      syncSettingsUI();
+      elSettingsModal.classList.add("open");
+    });
+
+    elCloseModalBtn.addEventListener("click", () => {
+      elSettingsModal.classList.remove("open");
+    });
+
+    elSettingsModal.addEventListener("click", (e) => {
+      if (e.target === elSettingsModal) {
+        elSettingsModal.classList.remove("open");
+      }
+    });
+
+    document.querySelectorAll("#choice-count-options .option-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        state.choiceCount = Number(chip.dataset.count);
+        syncSettingsUI();
+        startNewRound();
+      });
+    });
+
+    document.querySelectorAll("#tts-options .option-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        sound.ttsEnabled = chip.dataset.tts === "on";
+        syncSettingsUI();
+      });
+    });
+
+    document.querySelectorAll("#sfx-options .option-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        sound.sfxEnabled = chip.dataset.sfx === "on";
+        syncSettingsUI();
+      });
+    });
+
+    elExportCsvBtn.addEventListener("click", exportLogsToCSV);
+  </script>
+</body>
+</html>
